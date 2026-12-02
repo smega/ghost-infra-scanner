@@ -10,6 +10,8 @@ No dashboard to log into, no agent to install, no standing access to your
 AWS account. It's a script you can read top to bottom in five minutes, run on
 a schedule via GitHub Actions, and point at your own Slack webhook.
 
+![ghost-infra-scanner finding an idle Elastic IP, an unattached EBS volume and an orphaned snapshot](docs/demo.png)
+
 ## Why this exists
 
 > "We found a stray NAT Gateway leaking $600/month."
@@ -65,18 +67,7 @@ python3 -m venv /tmp/gis && /tmp/gis/bin/pip install -q git+https://github.com/s
 AWS_PROFILE=your-profile /tmp/gis/bin/ghost-infra-scanner
 ```
 
-You get a readable summary sorted by monthly cost:
-
-```
-Ghost infrastructure scan, account 123456789012 (17 regions scanned)
-
-Found 2 idle resource(s), estimated $40.85/month ($490/year) wasted.
-
-        $32.85/mo  Idle NAT Gateway  nat-0abc123def456  (eu-west-2)
-                   NAT Gateway moved only 0.0 KB in the last 7 days, likely left behind after a teardown.
-         $8.00/mo  Unattached EBS volume  vol-0123456789abcdef0  (eu-west-2)
-                   Unattached gp3 volume (100 GB), not connected to any instance.
-```
+You get a readable summary sorted by monthly cost, like the one at the top of this page ( a real run against a test account, with the account ID swapped for AWS's documentation example ).
 
 Every call it makes is a read-only `Describe`/`Get` ( the full list is in [`iam/scan-policy.json`](iam/scan-policy.json) ). If a permission is missing, it tells you which one and still runs the other checks. Add `--region eu-west-2` to scan only some regions, or `--format json` for the full report ( piping the output also gives you JSON, handy for `jq` ).
 
