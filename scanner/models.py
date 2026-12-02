@@ -1,3 +1,5 @@
+from __future__ import annotations
+
 from dataclasses import dataclass, field, asdict
 from datetime import datetime, timezone
 
@@ -15,3 +17,16 @@ class Finding:
 
     def to_dict(self) -> dict:
         return asdict(self)
+
+
+RESOURCE_LABELS = {
+    "ebs_volume": "Unattached EBS volume",
+    "elastic_ip": "Unassociated Elastic IP",
+    "nat_gateway": "Idle NAT Gateway",
+    "ebs_snapshot": "Orphaned EBS snapshot",
+    "ami": "Unused AMI",
+}
+
+
+def resource_label(resource_type: str) -> str:
+    return RESOURCE_LABELS.get(resource_type, resource_type)

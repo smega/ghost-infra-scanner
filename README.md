@@ -56,7 +56,35 @@ This is the part that usually matters more than the feature list:
 - **Nothing leaves your infrastructure except what you choose to send.** The scan runs inside your own GitHub Actions runner, using your own AWS role, and posts to a Slack webhook URL *you* control. There's no third-party backend in this loop at all.
 - **It's ~400 lines of Python.** Read [`scanner/checks/`](scanner/checks/) before you trust it. That's the point of it being open source rather than a SaaS you'd have to take on faith.
 
-## Quickstart
+## Try it in two minutes
+
+No IAM role, no Slack, no fork. If you already have AWS CLI credentials that can read EC2, run it straight from your terminal:
+
+```bash
+python3 -m venv /tmp/gis && /tmp/gis/bin/pip install -q git+https://github.com/smega/ghost-infra-scanner
+AWS_PROFILE=your-profile /tmp/gis/bin/ghost-infra-scanner
+```
+
+You get a readable summary sorted by monthly cost:
+
+```
+Ghost infrastructure scan, account 123456789012 (17 regions scanned)
+
+Found 2 idle resource(s), estimated $40.85/month ($490/year) wasted.
+
+        $32.85/mo  Idle NAT Gateway  nat-0abc123def456  (eu-west-2)
+                   NAT Gateway moved only 0.0 KB in the last 7 days, likely left behind after a teardown.
+         $8.00/mo  Unattached EBS volume  vol-0123456789abcdef0  (eu-west-2)
+                   Unattached gp3 volume (100 GB), not connected to any instance.
+```
+
+Every call it makes is a read-only `Describe`/`Get` ( the full list is in [`iam/scan-policy.json`](iam/scan-policy.json) ). If a permission is missing, it tells you which one and still runs the other checks. Add `--region eu-west-2` to scan only some regions, or `--format json` for the full report ( piping the output also gives you JSON, handy for `jq` ).
+
+Found something and want a second pair of eyes on it? [Open an issue](https://github.com/smega/ghost-infra-scanner/issues) or get in touch via [smega.eu](https://smega.eu), happy to help make sense of the results.
+
+## Run it daily with GitHub Actions
+
+Once you've seen what it finds, schedule it so new ghosts show up in Slack before they show up on the invoice.
 
 ### 1. Create the IAM role (OIDC, read-only)
 
@@ -86,17 +114,6 @@ In your fork/repo's Settings → Secrets and variables → Actions:
 
 [`.github/workflows/scan.yml`](.github/workflows/scan.yml) is already wired up to run daily at 07:00 UTC and on manual dispatch. Adjust the cron, commit, done.
 
-### Running it locally (no GitHub Action needed)
-
-```bash
-pip install .
-export AWS_PROFILE=your-profile   # any credentials with the policy above
-export SLACK_WEBHOOK_URL=https://hooks.slack.com/services/...
-ghost-infra-scanner --output report.json
-```
-
-Omit `--slack-webhook-url`/`$SLACK_WEBHOOK_URL` to just get the JSON on stdout, useful for piping into `jq` or your own tooling.
-
 ## Example output
 
 ```json
@@ -121,7 +138,7 @@ Omit `--slack-webhook-url`/`$SLACK_WEBHOOK_URL` to just get the JSON on stdout, 
 }
 ```
 
-Slack gets a condensed, human-readable version of the same thing.
+That's the shape of `--format json` and of the `report.json` artifact the scheduled workflow uploads. Slack gets a condensed, human-readable version of the same thing.
 
 ## Roadmap
 

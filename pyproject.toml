@@ -4,10 +4,10 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "ghost-infra-scanner"
-version = "0.1.0"
+version = "0.2.0"
 description = "Find orphaned, idle AWS resources that are quietly costing you money."
 readme = "README.md"
-requires-python = ">=3.10"
+requires-python = ">=3.9"
 license = { text = "MIT" }
 dependencies = [
     "boto3>=1.34",

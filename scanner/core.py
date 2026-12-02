@@ -1,3 +1,6 @@
+from __future__ import annotations
+
+import re
 from datetime import datetime, timezone
 
 import boto3
@@ -18,6 +21,15 @@ def _regions_to_scan(session: boto3.Session, requested: list[str] | None) -> lis
     return sorted(r["RegionName"] for r in resp["Regions"])
 
 
+def describe_error(exc: Exception) -> str:
+    """Shorten AWS permission errors to the one action that's missing."""
+    message = str(exc)
+    missing = re.search(r"not authorized to perform: (\S+)", message)
+    if missing:
+        return f"missing IAM permission {missing.group(1)} (see iam/scan-policy.json)"
+    return message
+
+
 def run_scan(regions: list[str] | None = None, session: boto3.Session | None = None) -> dict:
     session = session or boto3.Session()
     account_id = _get_account_id(session)
@@ -28,14 +40,17 @@ def run_scan(regions: list[str] | None = None, session: boto3.Session | None = N
     errors = []
 
     for region in target_regions:
-        try:
-            ec2 = session.client("ec2", region_name=region)
-            cloudwatch = session.client("cloudwatch", region_name=region)
-            for check in ALL_CHECKS:
+        ec2 = session.client("ec2", region_name=region)
+        cloudwatch = session.client("cloudwatch", region_name=region)
+        checks_ok = 0
+        for check in ALL_CHECKS:
+            try:
                 all_findings.extend(f.to_dict() for f in check(ec2, cloudwatch, region))
+                checks_ok += 1
+            except Exception as exc:  # noqa: BLE001, one failing check shouldn't hide the others' findings
+                errors.append({"region": region, "check": check.__name__, "error": describe_error(exc)})
+        if checks_ok:
             scanned_regions.append(region)
-        except Exception as exc:  # noqa: BLE001, a bad region shouldn't kill the whole scan
-            errors.append({"region": region, "error": str(exc)})
 
     total_waste = round(sum(f["estimated_monthly_cost_usd"] for f in all_findings), 2)
 

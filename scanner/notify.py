@@ -1,13 +1,9 @@
 import json
 import urllib.request
 
-MAX_ITEMS_IN_MESSAGE = 10
+from .models import resource_label
 
-_LABELS = {
-    "ebs_volume": "Unattached EBS volume",
-    "elastic_ip": "Unassociated Elastic IP",
-    "nat_gateway": "Idle NAT Gateway",
-}
+MAX_ITEMS_IN_MESSAGE = 10
 
 
 def _format_slack_payload(report: dict) -> dict:
@@ -15,6 +11,13 @@ def _format_slack_payload(report: dict) -> dict:
     total = report["total_estimated_monthly_waste_usd"]
     account_id = report["account_id"]
 
+    errors = report.get("errors", [])
+    if not findings and errors:
+        text = (
+            f"⚠️ *Ghost Infrastructure scan* for `{account_id}`: nothing found, but {len(errors)} check(s) "
+            "failed, so this is not a clean bill of health. See the JSON report for details."
+        )
+        return {"text": text}
     if not findings:
         text = f"✅ *Ghost Infrastructure scan* for `{account_id}`: nothing found. Clean account."
         return {"text": text}
@@ -27,7 +30,7 @@ def _format_slack_payload(report: dict) -> dict:
 
     sorted_findings = sorted(findings, key=lambda f: f["estimated_monthly_cost_usd"], reverse=True)
     for f in sorted_findings[:MAX_ITEMS_IN_MESSAGE]:
-        label = _LABELS.get(f["resource_type"], f["resource_type"])
+        label = resource_label(f["resource_type"])
         lines.append(
             f"• *{label}* `{f['resource_id']}` ({f['region']}): "
             f"${f['estimated_monthly_cost_usd']}/mo. {f['reason']}"
