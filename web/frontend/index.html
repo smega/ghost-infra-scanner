@@ -118,7 +118,7 @@ footer a { color: var(--ink-soft); }
     <div>
       <p class="eyebrow">AWS waste, found and switched off</p>
       <h1>Your AWS account is paying for things nobody uses.</h1>
-      <p class="lede">Idle NAT gateways, unattached volumes, snapshots of servers long gone, and non-prod environments running all night and all weekend. Ghost Infra finds them, tells you what each one costs, and helps you switch them off.</p>
+      <p class="lede">Idle databases and NAT gateways, load balancers with nothing behind them, snapshots of servers long gone, and non-prod environments running all night and all weekend. Ghost Infra finds them, tells you what each one costs, and helps you switch them off.</p>
       <div class="ctas">
         <a class="btn" href="#audit">Get a free waste audit</a>
         <a class="btn ghost" href="https://github.com/smega/ghost-infra-scanner">Run the open-source scanner</a>
@@ -147,10 +147,14 @@ Found 4 idle resource(s), estimated <span class="t">$77.50/month ($930/year)</sp
     <h2>What it finds</h2>
     <p class="section-lede">The things that keep existing, and keep billing, after whatever they belonged to is gone. Cost Explorer tells you spend went up. This tells you which resource, where, and what it costs.</p>
     <div class="grid">
+      <div class="card"><h3>Idle RDS databases</h3><p>Test and staging databases nobody has connected to in a week.</p><span class="cost">from ~$15/month to hundreds each</span></div>
+      <div class="card"><h3>Idle load balancers</h3><p>Nothing registered behind them, or no traffic through them for a week.</p><span class="cost">~$16/month each, before traffic</span></div>
       <div class="card"><h3>Idle NAT Gateways</h3><p>Still running after the environment they served was torn down.</p><span class="cost">~$33/month each, before traffic</span></div>
       <div class="card"><h3>Unattached EBS volumes</h3><p>Left behind by tests, terminated instances and "I'll delete it later".</p><span class="cost">$8-12/month per 100 GB</span></div>
       <div class="card"><h3>Orphaned snapshots</h3><p>Snapshots whose source volume is gone and that no AMI uses.</p><span class="cost">$5/month per 100 GB</span></div>
       <div class="card"><h3>Unused AMIs</h3><p>Old images that no instance or launch template points at.</p><span class="cost">billed through their snapshots</span></div>
+      <div class="card"><h3>Long-stopped instances</h3><p>Stopped for a month or more, still paying for their disks.</p><span class="cost">$8-12/month per 100 GB of EBS</span></div>
+      <div class="card"><h3>Orphaned RDS snapshots</h3><p>Final snapshots of databases deleted long ago.</p><span class="cost">~$9.50/month per 100 GB</span></div>
       <div class="card"><h3>Unassociated Elastic IPs</h3><p>Public IPv4 addresses allocated and attached to nothing.</p><span class="cost">~$3.65/month each</span></div>
       <div class="card next"><span class="tag">In development</span><h3>Non-prod after hours</h3><p>Dev, staging and preview environments running 168 hours a week when people use them for 50.</p><span class="cost">often the biggest line of all</span></div>
     </div>
@@ -160,7 +164,7 @@ Found 4 idle resource(s), estimated <span class="t">$77.50/month ($930/year)</sp
     <h2>How it works</h2>
     <p class="section-lede">Built for teams where nobody owns the AWS bill, because the one DevOps person is busy keeping production up.</p>
     <div class="steps">
-      <div class="step"><h3>Read-only scan</h3><p>Eleven read-only <code>Describe</code> and <code>Get</code> calls across your regions. No write access, no billing permissions, no agent. You can read the whole policy in a minute.</p></div>
+      <div class="step"><h3>Read-only scan</h3><p>Sixteen read-only <code>Describe</code> and <code>Get</code> calls across your regions. No write access, no billing permissions, no agent. You can read the whole policy in a minute.</p></div>
       <div class="step"><h3>A report sorted by cost</h3><p>Every idle resource with its region, ID, why it was flagged and what it costs per month, biggest first. Plain language, ready to paste into Slack.</p></div>
       <div class="step"><h3>Switch it off, safely</h3><p>Clean up what you approve, and put non-prod on a night and weekend schedule so it stops billing while everyone's asleep. Nothing is deleted without your say-so.</p></div>
     </div>
