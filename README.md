@@ -3,7 +3,9 @@
 Finds AWS resources that are allocated, billed, and doing absolutely nothing:
 the unattached EBS volume from a test that never got cleaned up, the Elastic
 IP nobody released, the NAT Gateway still running after the environment it
-served was torn down, the snapshots and AMIs left behind by servers long gone. Posts a plain-language summary to Slack so you find out
+served was torn down, the test database nobody has connected to in weeks, the
+load balancer with nothing behind it, the snapshots and AMIs left behind by
+servers long gone. Posts a plain-language summary to Slack so you find out
 before the invoice does.
 
 No dashboard to log into, no agent to install, no standing access to your
@@ -36,6 +38,10 @@ does them well, and gets out of your way.
 | Idle NAT Gateways | Gateways moving under 5 MB of traffic over the last 7 days |
 | Orphaned EBS snapshots | Your snapshots whose source volume no longer exists and that no AMI of yours uses |
 | Unused AMIs | Your AMIs older than 30 days that no instance runs and no launch template (default or latest version) points at |
+| Long-stopped EC2 instances | Instances stopped for 30+ days, still paying for their EBS volumes ( and Elastic IP, if any ) |
+| Idle load balancers | ALBs and NLBs older than 7 days with no registered targets, or no requests / new connections in the last 7 days |
+| Idle RDS databases | Available instances older than 7 days with zero connections over the last 7 days |
+| Orphaned RDS snapshots | Snapshots whose source database no longer exists |
 
 Cost estimates are static, conservative, on-demand list prices (see
 [`scanner/pricing.py`](scanner/pricing.py)), not pulled from the Cost
@@ -46,17 +52,19 @@ invoice line item.
 Snapshot costs use the source volume size, which is an upper bound:
 snapshots are incremental, so the real bill is usually lower.
 
-More checks (idle load balancers, unused RDS instances, old backups) are
-natural next additions, see [Roadmap](#roadmap).
+RDS prices cover the common MySQL / PostgreSQL instance classes. For a class
+not in the table the finding shows storage cost only and says so.
+
+More checks are on the [Roadmap](#roadmap).
 
 ## Security model
 
 This is the part that usually matters more than the feature list:
 
 - **No standing access.** The scanner authenticates via [GitHub Actions OIDC](https://docs.github.com/en/actions/deployment/security-hardening-your-deployments/about-security-hardening-with-openid-connect): AWS issues short-lived, scoped credentials for the duration of a single workflow run. Nothing is stored, by you, by us (there is no "us" with access, this is just a script), or by GitHub beyond the run itself.
-- **Read-only, enumerated permissions.** The IAM policy the scanner needs is eleven read-only `Describe`/`Get` actions, nothing else. See [`iam/scan-policy.json`](iam/scan-policy.json), it's short enough to read in full before you attach it.
+- **Read-only, enumerated permissions.** The IAM policy the scanner needs is sixteen read-only `Describe`/`Get` actions, nothing else. See [`iam/scan-policy.json`](iam/scan-policy.json), it's short enough to read in full before you attach it.
 - **Nothing leaves your infrastructure except what you choose to send.** The scan runs inside your own GitHub Actions runner, using your own AWS role, and posts to a Slack webhook URL *you* control. There's no third-party backend in this loop at all.
-- **It's ~400 lines of Python.** Read [`scanner/checks/`](scanner/checks/) before you trust it. That's the point of it being open source rather than a SaaS you'd have to take on faith.
+- **It's under 1,000 lines of Python.** Read [`scanner/checks/`](scanner/checks/) before you trust it. That's the point of it being open source rather than a SaaS you'd have to take on faith.
 
 ## Try it in two minutes
 
@@ -133,16 +141,21 @@ That's the shape of `--format json` and of the `report.json` artifact the schedu
 
 ## Roadmap
 
-- [ ] Idle Application/Classic Load Balancers (zero healthy targets or zero requests)
-- [ ] Unused RDS instances (no connections in N days)
-- [ ] RDS and AWS Backup snapshots of resources that no longer exist
+- [x] Idle Application / Network Load Balancers ( no targets or no traffic )
+- [x] Unused RDS instances ( no connections in 7 days )
+- [x] RDS snapshots of databases that no longer exist
+- [x] Long-stopped EC2 instances
+- [ ] Aurora cluster snapshots and AWS Backup recovery points of resources that no longer exist
+- [ ] Idle Classic Load Balancers
+- [ ] CloudWatch log groups of deleted Lambda functions, log groups that never expire
+- [ ] EKS clusters with no nodes
 - [ ] Detached network interfaces, idle interface VPC endpoints
 - [ ] AMIs referenced only by Auto Scaling launch configurations (currently not checked, so such AMIs may be flagged)
 - [ ] GCP equivalent checks
 
 ## Contributing
 
-Issues and PRs welcome, especially new checks. Each check is a single function with the signature `(ec2_client, cloudwatch_client, region) -> list[Finding]`; see [`scanner/checks/ebs.py`](scanner/checks/ebs.py) for the shortest example to copy from.
+Issues and PRs welcome, especially new checks. Each check is a single function with the signature `(ec2_client, cloudwatch_client, region) -> list[Finding]`; a check that needs another AWS service adds a keyword argument named after it ( `rds_client=None`, `elbv2_client=None` ) and the runner passes that client in; see [`scanner/checks/ebs.py`](scanner/checks/ebs.py) for the shortest example to copy from.
 
 ```bash
 pip install -e . -r requirements-dev.txt

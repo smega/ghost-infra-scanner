@@ -25,6 +25,10 @@ RESOURCE_LABELS = {
     "nat_gateway": "Idle NAT Gateway",
     "ebs_snapshot": "Orphaned EBS snapshot",
     "ami": "Unused AMI",
+    "stopped_instance": "Long-stopped EC2 instance",
+    "load_balancer": "Idle load balancer",
+    "rds_instance": "Idle RDS database",
+    "rds_snapshot": "Orphaned RDS snapshot",
 }
 
 

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import inspect
 import re
 from datetime import datetime, timezone
 
@@ -30,6 +31,13 @@ def describe_error(exc: Exception) -> str:
     return message
 
 
+def _extra_client_args(check) -> list[str]:
+    """Clients a check asks for beyond ( ec2, cloudwatch, region ), by
+    parameter name: rds_client -> the "rds" service, elbv2_client -> "elbv2"."""
+    params = list(inspect.signature(check).parameters)[3:]
+    return [p for p in params if p.endswith("_client")]
+
+
 def run_scan(regions: list[str] | None = None, session: boto3.Session | None = None) -> dict:
     session = session or boto3.Session()
     account_id = _get_account_id(session)
@@ -42,10 +50,19 @@ def run_scan(regions: list[str] | None = None, session: boto3.Session | None = N
     for region in target_regions:
         ec2 = session.client("ec2", region_name=region)
         cloudwatch = session.client("cloudwatch", region_name=region)
+        extra_clients = {}
+
+        def client_for(param: str):
+            service = param[: -len("_client")]
+            if service not in extra_clients:
+                extra_clients[service] = session.client(service, region_name=region)
+            return extra_clients[service]
+
         checks_ok = 0
         for check in ALL_CHECKS:
             try:
-                all_findings.extend(f.to_dict() for f in check(ec2, cloudwatch, region))
+                kwargs = {p: client_for(p) for p in _extra_client_args(check)}
+                all_findings.extend(f.to_dict() for f in check(ec2, cloudwatch, region, **kwargs))
                 checks_ok += 1
             except Exception as exc:  # noqa: BLE001, one failing check shouldn't hide the others' findings
                 errors.append({"region": region, "check": check.__name__, "error": describe_error(exc)})
