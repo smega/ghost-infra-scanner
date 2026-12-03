@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Ghost Infra - find the AWS resources you're paying for but not using</title>
-<meta name="description" content="Idle NAT gateways, unattached volumes, orphaned snapshots and non-prod environments running all weekend. Get a free, read-only AWS waste audit.">
+<meta name="description" content="Idle databases and NAT gateways, unattached volumes, orphaned snapshots and oversized instances. Get a free, read-only AWS waste audit.">
 <meta property="og:title" content="Ghost Infra - stop paying for AWS nobody uses">
 <meta property="og:description" content="A free, read-only audit of the AWS resources quietly billing you every month.">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>👻</text></svg>">
@@ -118,7 +118,7 @@ footer a { color: var(--ink-soft); }
     <div>
       <p class="eyebrow">AWS waste, found and switched off</p>
       <h1>Your AWS account is paying for things nobody uses.</h1>
-      <p class="lede">Idle databases and NAT gateways, load balancers with nothing behind them, snapshots of servers long gone, and non-prod environments running all night and all weekend. Ghost Infra finds them, tells you what each one costs, and helps you switch them off.</p>
+      <p class="lede">Idle databases and NAT gateways, load balancers with nothing behind them, snapshots of servers long gone, and instances far bigger than anything they run. Ghost Infra finds them, tells you what each one costs, and helps you clean them up.</p>
       <div class="ctas">
         <a class="btn" href="#audit">Get a free waste audit</a>
         <a class="btn ghost" href="https://github.com/smega/ghost-infra-scanner">Run the open-source scanner</a>
@@ -156,7 +156,7 @@ Found 4 idle resource(s), estimated <span class="t">$77.50/month ($930/year)</sp
       <div class="card"><h3>Long-stopped instances</h3><p>Stopped for a month or more, still paying for their disks.</p><span class="cost">$8-12/month per 100 GB of EBS</span></div>
       <div class="card"><h3>Orphaned RDS snapshots</h3><p>Final snapshots of databases deleted long ago.</p><span class="cost">~$9.50/month per 100 GB</span></div>
       <div class="card"><h3>Unassociated Elastic IPs</h3><p>Public IPv4 addresses allocated and attached to nothing.</p><span class="cost">~$3.65/month each</span></div>
-      <div class="card next"><span class="tag">In development</span><h3>Non-prod after hours</h3><p>Dev, staging and preview environments running 168 hours a week when people use them for 50.</p><span class="cost">often the biggest line of all</span></div>
+      <div class="card"><h3>Oversized instances</h3><p>EC2 instances idling at a few percent CPU for weeks. Uses AWS Compute Optimizer's advice when it's turned on.</p><span class="cost">each size down halves the price</span></div>
     </div>
   </section>
 
@@ -164,9 +164,9 @@ Found 4 idle resource(s), estimated <span class="t">$77.50/month ($930/year)</sp
     <h2>How it works</h2>
     <p class="section-lede">Built for teams where nobody owns the AWS bill, because the one DevOps person is busy keeping production up.</p>
     <div class="steps">
-      <div class="step"><h3>Read-only scan</h3><p>Sixteen read-only <code>Describe</code> and <code>Get</code> calls across your regions. No write access, no billing permissions, no agent. You can read the whole policy in a minute.</p></div>
+      <div class="step"><h3>Read-only scan</h3><p>Seventeen read-only calls across your regions. No write access, no billing permissions, no agent. You can read the whole policy in a minute.</p></div>
       <div class="step"><h3>A report sorted by cost</h3><p>Every idle resource with its region, ID, why it was flagged and what it costs per month, biggest first. Plain language, ready to paste into Slack.</p></div>
-      <div class="step"><h3>Switch it off, safely</h3><p>Clean up what you approve, and put non-prod on a night and weekend schedule so it stops billing while everyone's asleep. Nothing is deleted without your say-so.</p></div>
+      <div class="step"><h3>Switch it off, safely</h3><p>Clean up what you approve and resize what's oversized, starting with the biggest savings. Nothing is deleted or changed without your say-so.</p></div>
     </div>
   </section>
 
@@ -182,7 +182,7 @@ Found 4 idle resource(s), estimated <span class="t">$77.50/month ($930/year)</sp
         </ul>
         <div class="offer" style="margin-top:1.8rem">
           <h3>Founding teams</h3>
-          <p>I'm building the automated cleanup and the non-prod scheduler now, together with the first teams who use them.</p>
+          <p>I'm building automated, approval-based cleanup now, together with the first teams who use it.</p>
           <p>The first 10 teams get <strong>half price for the first year</strong>, in return for 30 minutes of feedback a month. Tick the box in the form if that's you.</p>
         </div>
       </div>
@@ -208,7 +208,7 @@ Found 4 idle resource(s), estimated <span class="t">$77.50/month ($930/year)</sp
           </label>
         </div>
         <label>Anything I should know? <span class="opt">( optional )</span>
-          <textarea name="message" maxlength="2000" placeholder="e.g. our bill jumped last month, staging runs 24/7, we have 6 AWS accounts..."></textarea>
+          <textarea name="message" maxlength="2000" placeholder="e.g. our bill jumped last month, nobody really owns it, we have 6 AWS accounts..."></textarea>
         </label>
         <div class="hp" aria-hidden="true"><label>Website<input name="website" tabindex="-1" autocomplete="off"></label></div>
         <label class="check"><input type="checkbox" name="founding"> I'm interested in the founding team offer.</label>
