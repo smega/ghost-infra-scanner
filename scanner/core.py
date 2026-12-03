@@ -8,6 +8,7 @@ import boto3
 
 from . import __version__
 from .checks import ALL_CHECKS
+from .models import is_downsizing
 
 
 def _get_account_id(session: boto3.Session) -> str:
@@ -53,7 +54,7 @@ def run_scan(regions: list[str] | None = None, session: boto3.Session | None = N
         extra_clients = {}
 
         def client_for(param: str):
-            service = param[: -len("_client")]
+            service = param[: -len("_client")].replace("_", "-")  # compute_optimizer -> compute-optimizer
             if service not in extra_clients:
                 extra_clients[service] = session.client(service, region_name=region)
             return extra_clients[service]
@@ -69,7 +70,8 @@ def run_scan(regions: list[str] | None = None, session: boto3.Session | None = N
         if checks_ok:
             scanned_regions.append(region)
 
-    total_waste = round(sum(f["estimated_monthly_cost_usd"] for f in all_findings), 2)
+    total_waste = round(sum(f["estimated_monthly_cost_usd"] for f in all_findings if not is_downsizing(f)), 2)
+    total_downsizing = round(sum(f["estimated_monthly_cost_usd"] for f in all_findings if is_downsizing(f)), 2)
 
     return {
         "scanner_version": __version__,
@@ -78,6 +80,7 @@ def run_scan(regions: list[str] | None = None, session: boto3.Session | None = N
         "regions_scanned": scanned_regions,
         "errors": errors,
         "total_estimated_monthly_waste_usd": total_waste,
+        "total_estimated_monthly_downsizing_savings_usd": total_downsizing,
         "finding_count": len(all_findings),
         "findings": all_findings,
     }

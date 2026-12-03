@@ -1,5 +1,6 @@
 from .ami import check_unused_amis
 from .ebs import check_unattached_volumes
+from .ec2_downsize import check_oversized_instances
 from .eip import check_unassociated_addresses
 from .load_balancer import check_idle_load_balancers
 from .nat_gateway import check_idle_nat_gateways
@@ -18,4 +19,5 @@ ALL_CHECKS = [
     check_idle_load_balancers,
     check_idle_rds_instances,
     check_orphaned_rds_snapshots,
+    check_oversized_instances,
 ]

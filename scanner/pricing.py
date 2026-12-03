@@ -93,3 +93,48 @@ def rds_instance_monthly_cost(instance_class: str, multi_az: bool, storage_type:
 
 def rds_snapshot_monthly_cost(allocated_gb: int) -> float:
     return round(RDS_SNAPSHOT_GB_MONTH * allocated_gb, 2)
+
+# EC2 on-demand Linux, us-east-1, Oct 2026 list price: USD per hour for the
+# .large size of each family. Within a family the price doubles with each
+# size step, so one table row covers every size.
+EC2_LARGE_HOURLY = {
+    "m5": 0.096, "m5a": 0.086, "m6i": 0.096, "m6a": 0.0864, "m7i": 0.1008,
+    "m6g": 0.077, "m7g": 0.0816,
+    "c5": 0.085, "c5a": 0.077, "c6i": 0.085, "c6a": 0.0765, "c7i": 0.08925,
+    "c6g": 0.068, "c7g": 0.0725,
+    "r5": 0.126, "r5a": 0.113, "r6i": 0.126, "r6a": 0.1134, "r7i": 0.1323,
+    "r6g": 0.1008, "r7g": 0.1071,
+}
+EC2_SIZE_FACTOR = {
+    "medium": 0.5, "large": 1, "xlarge": 2, "2xlarge": 4, "4xlarge": 8,
+    "8xlarge": 16, "12xlarge": 24, "16xlarge": 32, "24xlarge": 48,
+}
+_EC2_SIZES = list(EC2_SIZE_FACTOR)
+
+
+def _split_type(instance_type: str):
+    family, _, size = instance_type.partition(".")
+    return family, size
+
+
+def ec2_monthly_cost(instance_type: str):
+    """USD per month, or None for a type not in the table."""
+    family, size = _split_type(instance_type)
+    if family not in EC2_LARGE_HOURLY or size not in EC2_SIZE_FACTOR:
+        return None
+    return round(EC2_LARGE_HOURLY[family] * EC2_SIZE_FACTOR[size] * HOURS_PER_MONTH, 2)
+
+
+def ec2_one_size_down(instance_type: str):
+    """The next smaller size in the same family, or None. Only the Graviton
+    families ( m6g, c7g, ... ) come in .medium."""
+    family, size = _split_type(instance_type)
+    if family not in EC2_LARGE_HOURLY or size not in EC2_SIZE_FACTOR:
+        return None
+    index = _EC2_SIZES.index(size)
+    if index == 0:
+        return None
+    smaller = _EC2_SIZES[index - 1]
+    if smaller == "medium" and not family.endswith("g"):
+        return None
+    return f"{family}.{smaller}"

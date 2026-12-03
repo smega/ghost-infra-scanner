@@ -6,6 +6,7 @@ import sys
 from botocore.exceptions import BotoCoreError, ClientError
 
 from .core import describe_error, run_scan
+from .models import is_downsizing
 from .notify import send_slack_notification
 from .text_report import format_text_report
 
@@ -61,7 +62,8 @@ def main(argv=None) -> int:
     if args.slack_webhook_url:
         send_slack_notification(args.slack_webhook_url, report)
 
-    if args.fail_on_findings and report["finding_count"] > 0:
+    # Downsizing candidates are advice, not waste: they don't fail the build.
+    if args.fail_on_findings and any(not is_downsizing(f) for f in report["findings"]):
         return 1
     return 0
 

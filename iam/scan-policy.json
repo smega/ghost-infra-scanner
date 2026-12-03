@@ -19,6 +19,7 @@
         "elasticloadbalancing:DescribeTargetHealth",
         "rds:DescribeDBInstances",
         "rds:DescribeDBSnapshots",
+        "compute-optimizer:GetEC2InstanceRecommendations",
         "cloudwatch:GetMetricStatistics",
         "sts:GetCallerIdentity"
       ],

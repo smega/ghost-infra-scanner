@@ -29,7 +29,16 @@ RESOURCE_LABELS = {
     "load_balancer": "Idle load balancer",
     "rds_instance": "Idle RDS database",
     "rds_snapshot": "Orphaned RDS snapshot",
+    "ec2_downsize": "Oversized EC2 instance",
 }
+
+# Judgement calls, not certain waste: reported separately and left out of the
+# wasted total.
+DOWNSIZING_TYPES = {"ec2_downsize"}
+
+
+def is_downsizing(finding: dict) -> bool:
+    return finding["resource_type"] in DOWNSIZING_TYPES
 
 
 def resource_label(resource_type: str) -> str:

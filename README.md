@@ -43,6 +43,16 @@ does them well, and gets out of your way.
 | Idle RDS databases | Available instances older than 7 days with zero connections over the last 7 days |
 | Orphaned RDS snapshots | Snapshots whose source database no longer exists |
 
+### Downsizing candidates
+
+Reported in their own section and left out of the wasted total, because they are a judgement, not a fact:
+
+| Check | What it flags |
+|---|---|
+| Oversized EC2 instances | With [AWS Compute Optimizer](https://aws.amazon.com/compute-optimizer/) enabled ( free, opt-in ): its over-provisioned recommendations. Without it: running 14+ days, average CPU under 5 % and peak under 20 % over 14 days, one size down in the same family. Burstable t-family and Spot instances are skipped. |
+
+The CPU-only fallback can't see memory ( CloudWatch has no memory metric without the agent ), so check memory before resizing, and consider turning Compute Optimizer on. `--fail-on-findings` ignores downsizing candidates.
+
 Cost estimates are static, conservative, on-demand list prices (see
 [`scanner/pricing.py`](scanner/pricing.py)), not pulled from the Cost
 Explorer or Price List APIs, deliberately, so the scanner never needs
@@ -62,7 +72,7 @@ More checks are on the [Roadmap](#roadmap).
 This is the part that usually matters more than the feature list:
 
 - **No standing access.** The scanner authenticates via [GitHub Actions OIDC](https://docs.github.com/en/actions/deployment/security-hardening-your-deployments/about-security-hardening-with-openid-connect): AWS issues short-lived, scoped credentials for the duration of a single workflow run. Nothing is stored, by you, by us (there is no "us" with access, this is just a script), or by GitHub beyond the run itself.
-- **Read-only, enumerated permissions.** The IAM policy the scanner needs is sixteen read-only `Describe`/`Get` actions, nothing else. See [`iam/scan-policy.json`](iam/scan-policy.json), it's short enough to read in full before you attach it.
+- **Read-only, enumerated permissions.** The IAM policy the scanner needs is seventeen read-only actions ( `Describe` and `Get` calls ), nothing else. See [`iam/scan-policy.json`](iam/scan-policy.json), it's short enough to read in full before you attach it.
 - **Nothing leaves your infrastructure except what you choose to send.** The scan runs inside your own GitHub Actions runner, using your own AWS role, and posts to a Slack webhook URL *you* control. There's no third-party backend in this loop at all.
 - **It's under 1,000 lines of Python.** Read [`scanner/checks/`](scanner/checks/) before you trust it. That's the point of it being open source rather than a SaaS you'd have to take on faith.
 
@@ -145,6 +155,8 @@ That's the shape of `--format json` and of the `report.json` artifact the schedu
 - [x] Unused RDS instances ( no connections in 7 days )
 - [x] RDS snapshots of databases that no longer exist
 - [x] Long-stopped EC2 instances
+- [x] Oversized EC2 instances ( Compute Optimizer, or a conservative CPU fallback )
+- [ ] Oversized RDS instances
 - [ ] Aurora cluster snapshots and AWS Backup recovery points of resources that no longer exist
 - [ ] Idle Classic Load Balancers
 - [ ] CloudWatch log groups of deleted Lambda functions, log groups that never expire
