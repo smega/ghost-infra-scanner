@@ -1,0 +1,25 @@
+[Unit]
+Description=Ghost Infra landing page form backend
+After=network-online.target
+
+[Service]
+Type=simple
+User=root
+WorkingDirectory=/srv/ghostinfra/backend
+Environment=LEADS_DB=/srv/ghostinfra/data/leads.db
+Environment=LEADS_PORT=8090
+# LEADS_NOTIFY_TO and LEADS_MAIL_FROM come from here, written by deploy.sh
+EnvironmentFile=-/srv/ghostinfra/leads.env
+Environment=PYTHONUNBUFFERED=1
+ExecStart=/usr/bin/python3 -I /srv/ghostinfra/backend/leads_server.py
+Restart=always
+RestartSec=3
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectHome=true
+
+StandardOutput=append:/var/log/ghostinfra/ghostinfra.log
+StandardError=inherit
+
+[Install]
+WantedBy=multi-user.target

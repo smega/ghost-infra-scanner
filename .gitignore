@@ -8,3 +8,6 @@ dist/
 venv/
 report.json
 .DS_Store
+
+# local deploy settings
+web/deploy/.env

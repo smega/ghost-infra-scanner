@@ -1,0 +1,251 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ghost Infra - find the AWS resources you're paying for but not using</title>
+<meta name="description" content="Idle NAT gateways, unattached volumes, orphaned snapshots and non-prod environments running all weekend. Get a free, read-only AWS waste audit.">
+<meta property="og:title" content="Ghost Infra - stop paying for AWS nobody uses">
+<meta property="og:description" content="A free, read-only audit of the AWS resources quietly billing you every month.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>👻</text></svg>">
+<style>
+:root {
+  --bg: #F6F5F2; --bg-raised: #FFFFFF; --ink: #15181B; --ink-soft: #596069; --ink-faint: #8A9099;
+  --accent: #C2660E; --accent-ink: #FFFFFF; --accent-soft: #F3E4D1; --ghost: #7C5CD6;
+  --good: #1E8E5A; --good-soft: #DEF2E7; --bad: #B23B2E; --bad-soft: #F7DEDA;
+  --rule: #E3E1DB; --rule-strong: #CBC8C0; --shadow: rgba(21, 24, 27, 0.08);
+  --mono: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, Consolas, monospace;
+  --sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #0B0E10; --bg-raised: #12161A; --ink: #E8EAED; --ink-soft: #8B95A1; --ink-faint: #5B6570;
+    --accent: #F0A04B; --accent-ink: #15181B; --accent-soft: #2A2013; --ghost: #A78BFA;
+    --good: #4ADE80; --good-soft: #15291D; --bad: #E0867B; --bad-soft: #2E1915;
+    --rule: #1E242B; --rule-strong: #2B333B; --shadow: rgba(0, 0, 0, 0.4);
+  }
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body { margin: 0; background: var(--bg); color: var(--ink); font-family: var(--sans); font-size: 17px; line-height: 1.6; -webkit-font-smoothing: antialiased; }
+a { color: var(--accent); }
+.shell { max-width: 1080px; margin: 0 auto; padding: 0 1.5rem; }
+nav { display: flex; justify-content: space-between; align-items: center; padding: 1.1rem 0; }
+.brand { font-family: var(--mono); font-weight: 700; color: var(--ink); text-decoration: none; font-size: 1.05rem; }
+.brand span { color: var(--ghost); }
+nav .links { display: flex; gap: 1.2rem; align-items: center; font-family: var(--mono); font-size: 0.85rem; }
+nav .links a { color: var(--ink-soft); text-decoration: none; }
+nav .links a:hover { color: var(--ink); }
+.btn { display: inline-block; font-family: var(--mono); font-weight: 600; font-size: 0.92rem; background: var(--accent); color: var(--accent-ink); border: 0; border-radius: 8px; padding: 0.8rem 1.2rem; text-decoration: none; cursor: pointer; }
+.btn:hover { filter: brightness(1.08); }
+.btn.ghost { background: transparent; color: var(--ink); border: 1px solid var(--rule-strong); }
+nav .links a.btn { color: var(--accent-ink); padding: 0.5rem 0.9rem; font-size: 0.8rem; }
+
+.hero { padding: 3.5rem 0 3rem; display: grid; grid-template-columns: 1fr; gap: 2.5rem; }
+.eyebrow { font-family: var(--mono); font-size: 0.75rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--accent); margin: 0 0 0.8rem; }
+h1 { font-family: var(--mono); font-weight: 800; font-size: clamp(2rem, 5vw, 3.1rem); line-height: 1.08; letter-spacing: -0.02em; margin: 0 0 1.1rem; text-wrap: balance; max-width: 20ch; }
+.lede { font-size: 1.15rem; color: var(--ink-soft); max-width: 40rem; margin: 0 0 1.8rem; }
+.ctas { display: flex; gap: 0.8rem; flex-wrap: wrap; }
+.fine { font-size: 0.85rem; color: var(--ink-faint); margin-top: 0.9rem; }
+
+.term { background: #0A0C0E; color: #D7DEE4; border-radius: 12px; border: 1px solid var(--rule-strong); box-shadow: 0 18px 50px var(--shadow); overflow: hidden; }
+.term .bar { display: flex; gap: 6px; padding: 0.7rem 0.9rem; border-bottom: 1px solid #1E242B; align-items: center; }
+.term .bar i { width: 10px; height: 10px; border-radius: 50%; background: #2B333B; }
+.term .bar small { margin-left: auto; color: #5B6570; font-family: var(--mono); font-size: 0.72rem; }
+.term pre { margin: 0; padding: 1.1rem 1.2rem 1.3rem; font-family: var(--mono); font-size: 0.8rem; line-height: 1.65; overflow-x: auto; }
+.term .p { color: #5B6570; } .term .c { color: #F0A04B; } .term .t { color: #E0867B; font-weight: 700; } .term .m { color: #8B95A1; }
+
+section { padding: 3.5rem 0; border-top: 1px solid var(--rule); }
+h2 { font-family: var(--mono); font-weight: 700; font-size: clamp(1.35rem, 3vw, 1.75rem); letter-spacing: -0.01em; margin: 0 0 0.6rem; }
+.section-lede { color: var(--ink-soft); max-width: 40rem; margin: 0 0 2rem; }
+.grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 1rem; }
+.card { background: var(--bg-raised); border: 1px solid var(--rule); border-radius: 10px; padding: 1.2rem 1.25rem; }
+.card h3 { font-family: var(--mono); font-size: 0.95rem; margin: 0 0 0.35rem; }
+.card p { margin: 0; color: var(--ink-soft); font-size: 0.93rem; }
+.card .cost { font-family: var(--mono); font-size: 0.78rem; color: var(--accent); margin-top: 0.6rem; display: block; }
+.card.next { border-style: dashed; }
+.tag { font-family: var(--mono); font-size: 0.68rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--ghost); }
+
+.steps { counter-reset: step; display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 1.5rem; }
+.step { position: relative; padding-top: 2.6rem; }
+.step::before { counter-increment: step; content: counter(step); position: absolute; top: 0; left: 0; font-family: var(--mono); font-weight: 700; width: 2rem; height: 2rem; border-radius: 50%; display: grid; place-items: center; background: var(--accent-soft); color: var(--accent); }
+.step h3 { font-family: var(--mono); font-size: 1rem; margin: 0 0 0.4rem; }
+.step p { margin: 0; color: var(--ink-soft); font-size: 0.95rem; }
+
+.split { display: grid; grid-template-columns: 1fr; gap: 2.5rem; }
+@media (min-width: 880px) { .split { grid-template-columns: 1fr 1fr; } .hero { grid-template-columns: 1.05fr 1fr; align-items: center; } }
+ul.ticks { list-style: none; padding: 0; margin: 0; }
+ul.ticks li { padding-left: 1.6rem; position: relative; margin: 0 0 0.7rem; color: var(--ink-soft); }
+ul.ticks li::before { content: "→"; position: absolute; left: 0; color: var(--accent); font-family: var(--mono); }
+ul.ticks strong { color: var(--ink); font-weight: 600; }
+
+.offer { background: var(--accent-soft); border-radius: 12px; padding: 1.5rem 1.6rem; }
+.offer h3 { font-family: var(--mono); margin: 0 0 0.5rem; font-size: 1.05rem; }
+.offer p { margin: 0 0 0.6rem; }
+.offer p:last-child { margin: 0; }
+
+form { background: var(--bg-raised); border: 1px solid var(--rule); border-radius: 12px; padding: 1.5rem; display: grid; gap: 1rem; }
+label { display: grid; gap: 0.35rem; font-family: var(--mono); font-size: 0.8rem; color: var(--ink-soft); }
+label .opt { color: var(--ink-faint); }
+input, select, textarea { font: inherit; font-size: 0.98rem; color: var(--ink); background: var(--bg); border: 1px solid var(--rule-strong); border-radius: 8px; padding: 0.65rem 0.75rem; width: 100%; }
+input:focus, select:focus, textarea:focus { outline: 2px solid var(--accent); outline-offset: 1px; border-color: transparent; }
+textarea { min-height: 6rem; resize: vertical; }
+.row { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); }
+label.check { display: flex; gap: 0.6rem; align-items: flex-start; font-family: var(--sans); font-size: 0.92rem; color: var(--ink); }
+label.check input { width: auto; margin-top: 0.3rem; }
+.hp { position: absolute; left: -9999px; width: 1px; height: 1px; overflow: hidden; }
+.status { font-size: 0.95rem; border-radius: 8px; padding: 0.8rem 1rem; display: none; }
+.status.ok { display: block; background: var(--good-soft); color: var(--good); }
+.status.err { display: block; background: var(--bad-soft); color: var(--bad); }
+.privacy { font-size: 0.82rem; color: var(--ink-faint); margin: 0; }
+
+footer { border-top: 1px solid var(--rule); padding: 2rem 0 3rem; font-size: 0.85rem; color: var(--ink-faint); display: flex; justify-content: space-between; gap: 1rem; flex-wrap: wrap; }
+footer a { color: var(--ink-soft); }
+</style>
+</head>
+<body>
+<div class="shell">
+  <nav>
+    <a class="brand" href="/"><span>👻</span> ghostinfra</a>
+    <div class="links">
+      <a href="#checks">What it finds</a>
+      <a href="https://github.com/smega/ghost-infra-scanner">GitHub</a>
+      <a class="btn" href="#audit">Free audit</a>
+    </div>
+  </nav>
+
+  <header class="hero">
+    <div>
+      <p class="eyebrow">AWS waste, found and switched off</p>
+      <h1>Your AWS account is paying for things nobody uses.</h1>
+      <p class="lede">Idle NAT gateways, unattached volumes, snapshots of servers long gone, and non-prod environments running all night and all weekend. Ghost Infra finds them, tells you what each one costs, and helps you switch them off.</p>
+      <div class="ctas">
+        <a class="btn" href="#audit">Get a free waste audit</a>
+        <a class="btn ghost" href="https://github.com/smega/ghost-infra-scanner">Run the open-source scanner</a>
+      </div>
+      <p class="fine">Read-only. No agent, no standing access, nothing stored.</p>
+    </div>
+    <div class="term" aria-label="Example scanner output">
+      <div class="bar"><i></i><i></i><i></i><small>example output</small></div>
+<pre><span class="p">$</span> ghost-infra-scanner
+Ghost infrastructure scan, account 123456789012 (4 regions scanned)
+
+Found 4 idle resource(s), estimated <span class="t">$77.50/month ($930/year)</span> wasted.
+
+  <span class="c">  $32.85/mo</span>  Idle NAT Gateway         nat-0a1b2c3d4e (eu-west-2)
+  <span class="m">             Moved 0.0 KB in the last 7 days.</span>
+  <span class="c">  $25.00/mo</span>  Orphaned EBS snapshot    snap-09f8e7d6c5 (eu-west-1)
+  <span class="m">             Snapshot of vol-04d3 (500 GB): the volume no longer exists.</span>
+  <span class="c">  $16.00/mo</span>  Unattached EBS volume    vol-0c4b3a2918 (eu-west-2)
+  <span class="m">             Unattached gp3 volume (200 GB), not connected to any instance.</span>
+  <span class="c">   $3.65/mo</span>  Unassociated Elastic IP  eipalloc-07e6d5 (us-east-1)
+  <span class="m">             Elastic IP 203.0.113.24 is allocated but not attached to anything.</span></pre>
+    </div>
+  </header>
+
+  <section id="checks">
+    <h2>What it finds</h2>
+    <p class="section-lede">The things that keep existing, and keep billing, after whatever they belonged to is gone. Cost Explorer tells you spend went up. This tells you which resource, where, and what it costs.</p>
+    <div class="grid">
+      <div class="card"><h3>Idle NAT Gateways</h3><p>Still running after the environment they served was torn down.</p><span class="cost">~$33/month each, before traffic</span></div>
+      <div class="card"><h3>Unattached EBS volumes</h3><p>Left behind by tests, terminated instances and "I'll delete it later".</p><span class="cost">$8-12/month per 100 GB</span></div>
+      <div class="card"><h3>Orphaned snapshots</h3><p>Snapshots whose source volume is gone and that no AMI uses.</p><span class="cost">$5/month per 100 GB</span></div>
+      <div class="card"><h3>Unused AMIs</h3><p>Old images that no instance or launch template points at.</p><span class="cost">billed through their snapshots</span></div>
+      <div class="card"><h3>Unassociated Elastic IPs</h3><p>Public IPv4 addresses allocated and attached to nothing.</p><span class="cost">~$3.65/month each</span></div>
+      <div class="card next"><span class="tag">In development</span><h3>Non-prod after hours</h3><p>Dev, staging and preview environments running 168 hours a week when people use them for 50.</p><span class="cost">often the biggest line of all</span></div>
+    </div>
+  </section>
+
+  <section>
+    <h2>How it works</h2>
+    <p class="section-lede">Built for teams where nobody owns the AWS bill, because the one DevOps person is busy keeping production up.</p>
+    <div class="steps">
+      <div class="step"><h3>Read-only scan</h3><p>Eleven read-only <code>Describe</code> and <code>Get</code> calls across your regions. No write access, no billing permissions, no agent. You can read the whole policy in a minute.</p></div>
+      <div class="step"><h3>A report sorted by cost</h3><p>Every idle resource with its region, ID, why it was flagged and what it costs per month, biggest first. Plain language, ready to paste into Slack.</p></div>
+      <div class="step"><h3>Switch it off, safely</h3><p>Clean up what you approve, and put non-prod on a night and weekend schedule so it stops billing while everyone's asleep. Nothing is deleted without your say-so.</p></div>
+    </div>
+  </section>
+
+  <section id="audit">
+    <div class="split">
+      <div>
+        <h2>Get a free waste audit</h2>
+        <p class="section-lede">I'll walk you through a read-only scan of your account ( or you run it yourself and we go through the results together ), then send you a short written summary of what's billing you for nothing and what to do about each item.</p>
+        <ul class="ticks">
+          <li><strong>30 minutes on a call</strong>, or fully async if you prefer.</li>
+          <li><strong>Your credentials never leave your machine.</strong> The scanner runs on your side, I only see the report you share.</li>
+          <li><strong>No obligation.</strong> If it finds nothing, that's a good result too.</li>
+        </ul>
+        <div class="offer" style="margin-top:1.8rem">
+          <h3>Founding teams</h3>
+          <p>I'm building the automated cleanup and the non-prod scheduler now, together with the first teams who use them.</p>
+          <p>The first 10 teams get <strong>half price for the first year</strong>, in return for 30 minutes of feedback a month. Tick the box in the form if that's you.</p>
+        </div>
+      </div>
+
+      <form id="lead-form" method="post" action="/api/lead">
+        <div id="form-status" class="status" role="status" aria-live="polite"></div>
+        <div class="row">
+          <label>Name<input name="name" required maxlength="100" autocomplete="name"></label>
+          <label>Work email<input name="email" type="email" required maxlength="200" autocomplete="email"></label>
+        </div>
+        <div class="row">
+          <label>Company <span class="opt">( optional )</span><input name="company" maxlength="150" autocomplete="organization"></label>
+          <label>Monthly AWS spend <span class="opt">( roughly )</span>
+            <select name="spend">
+              <option value="">Prefer not to say</option>
+              <option value="under-1k">Under $1k</option>
+              <option value="1k-5k">$1k - $5k</option>
+              <option value="5k-20k">$5k - $20k</option>
+              <option value="20k-100k">$20k - $100k</option>
+              <option value="over-100k">Over $100k</option>
+              <option value="not-sure">Not sure</option>
+            </select>
+          </label>
+        </div>
+        <label>Anything I should know? <span class="opt">( optional )</span>
+          <textarea name="message" maxlength="2000" placeholder="e.g. our bill jumped last month, staging runs 24/7, we have 6 AWS accounts..."></textarea>
+        </label>
+        <div class="hp" aria-hidden="true"><label>Website<input name="website" tabindex="-1" autocomplete="off"></label></div>
+        <label class="check"><input type="checkbox" name="founding"> I'm interested in the founding team offer.</label>
+        <button class="btn" type="submit">Request my free audit</button>
+        <p class="privacy">Your details are stored on my own server and used only to reply to you. No mailing list, no sharing. Ask and I'll delete them.</p>
+      </form>
+    </div>
+  </section>
+
+  <footer>
+    <span>Ghost Infra is built by an SRE who has cleaned up a lot of these. <a href="https://smega.eu">smega.eu</a></span>
+    <span><a href="https://github.com/smega/ghost-infra-scanner">Open source scanner ( MIT )</a></span>
+  </footer>
+</div>
+
+<script>
+(function () {
+  var form = document.getElementById('lead-form');
+  var status = document.getElementById('form-status');
+  function show(ok, text) { status.className = 'status ' + (ok ? 'ok' : 'err'); status.textContent = text; }
+
+  var q = new URLSearchParams(location.search);
+  if (q.has('sent')) show(true, "Thanks! I'll be in touch within one working day.");
+  if (q.has('error')) show(false, 'Something went wrong. Please check the form and try again.');
+
+  form.addEventListener('submit', function (e) {
+    e.preventDefault();
+    var btn = form.querySelector('button[type=submit]');
+    btn.disabled = true;
+    fetch(form.action, {
+      method: 'POST',
+      headers: { 'Accept': 'application/json', 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams(new FormData(form)).toString()
+    }).then(function (r) { return r.json(); }).then(function (d) {
+      show(d.ok, d.message);
+      if (d.ok) form.reset();
+    }).catch(function () {
+      show(false, 'Could not send right now. Please try again in a minute.');
+    }).finally(function () { btn.disabled = false; });
+  });
+})();
+</script>
+</body>
+</html>
