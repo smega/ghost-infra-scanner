@@ -165,6 +165,12 @@ That's the shape of `--format json` and of the `report.json` artifact the schedu
 - [ ] AMIs referenced only by Auto Scaling launch configurations (currently not checked, so such AMIs may be flagged)
 - [ ] GCP equivalent checks
 
+## Related
+
+- [Three AWS resources quietly costing you money, and a small script to find them](https://smega.eu/blog/aws-resources-quietly-costing-money/): the blog post this scanner started from.
+- [Turning off non-prod at night: what it saved and what it broke](https://smega.eu/blog/turning-off-non-prod-at-night/): the other half of non-prod waste, the hours nobody uses.
+- [prices.smega.eu](https://prices.smega.eu): the same VM sizes compared across 16 cloud providers, list prices collected daily. Useful when the question is not "what is idle" but "what should this cost".
+
 ## Contributing
 
 Issues and PRs welcome, especially new checks. Each check is a single function with the signature `(ec2_client, cloudwatch_client, region) -> list[Finding]`; a check that needs another AWS service adds a keyword argument named after it ( `rds_client=None`, `elbv2_client=None` ) and the runner passes that client in; see [`scanner/checks/ebs.py`](scanner/checks/ebs.py) for the shortest example to copy from.
