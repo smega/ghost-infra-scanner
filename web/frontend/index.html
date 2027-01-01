@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Ghost Infra - find the AWS resources you're paying for but not using</title>
-<meta name="description" content="Idle databases and NAT gateways, unattached volumes, orphaned snapshots and oversized instances. Get a free, read-only AWS waste audit.">
+<meta name="description" content="Idle databases and NAT gateways, unattached volumes, orphaned snapshots and oversized instances. A free, open-source, read-only AWS waste scanner.">
 <meta property="og:title" content="Ghost Infra - stop paying for AWS nobody uses">
-<meta property="og:description" content="A free, read-only audit of the AWS resources quietly billing you every month.">
+<meta property="og:description" content="A free, open-source scanner for the AWS resources quietly billing you every month.">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>👻</text></svg>">
 <style>
 :root {
@@ -110,7 +110,7 @@ footer a { color: var(--ink-soft); }
     <div class="links">
       <a href="#checks">What it finds</a>
       <a href="https://github.com/smega/ghost-infra-scanner">GitHub</a>
-      <a class="btn" href="#audit">Free audit</a>
+      <a class="btn" href="https://github.com/smega/ghost-infra-scanner">Run the scanner</a>
     </div>
   </nav>
 
@@ -120,10 +120,10 @@ footer a { color: var(--ink-soft); }
       <h1>Your AWS account is paying for things nobody uses.</h1>
       <p class="lede">Idle databases and NAT gateways, load balancers with nothing behind them, snapshots of servers long gone, and instances far bigger than anything they run. Ghost Infra finds them, tells you what each one costs, and helps you clean them up.</p>
       <div class="ctas">
-        <a class="btn" href="#audit">Get a free waste audit</a>
-        <a class="btn ghost" href="https://github.com/smega/ghost-infra-scanner">Run the open-source scanner</a>
+        <a class="btn" href="https://github.com/smega/ghost-infra-scanner">Run the open-source scanner</a>
+        <a class="btn ghost" href="#updates">Get told when cleanup is ready</a>
       </div>
-      <p class="fine">Read-only. No agent, no standing access, nothing stored.</p>
+      <p class="fine">Read-only. Runs on your machine or in your own GitHub Actions. No agent, no account, nothing sent anywhere.</p>
     </div>
     <div class="term" aria-label="Example scanner output">
       <div class="bar"><i></i><i></i><i></i><small>example output</small></div>
@@ -166,61 +166,41 @@ Found 4 idle resource(s), estimated <span class="t">$77.50/month ($930/year)</sp
     <div class="steps">
       <div class="step"><h3>Read-only scan</h3><p>Seventeen read-only calls across your regions. No write access, no billing permissions, no agent. You can read the whole policy in a minute.</p></div>
       <div class="step"><h3>A report sorted by cost</h3><p>Every idle resource with its region, ID, why it was flagged and what it costs per month, biggest first. Plain language, ready to paste into Slack.</p></div>
-      <div class="step"><h3>Switch it off, safely</h3><p>Clean up what you approve and resize what's oversized, starting with the biggest savings. Nothing is deleted or changed without your say-so.</p></div>
+      <div class="step"><h3>You decide what goes</h3><p>The scanner never deletes or changes anything. Start with the biggest savings, check each item, and clean up what you're sure about.</p></div>
     </div>
   </section>
 
-  <section id="audit">
+  <section id="updates">
     <div class="split">
       <div>
-        <h2>Get a free waste audit</h2>
-        <p class="section-lede">I'll walk you through a read-only scan of your account ( or you run it yourself and we go through the results together ), then send you a short written summary of what's billing you for nothing and what to do about each item.</p>
+        <h2>Automated cleanup, when it's ready</h2>
+        <p class="section-lede">Today Ghost Infra is a free, open-source scanner: it finds the waste and tells you what it costs. I'm thinking about the next step, approval-based cleanup, where you tick what goes and it's switched off for you, safely.</p>
         <ul class="ticks">
-          <li><strong>30 minutes on a call</strong>, or fully async if you prefer.</li>
-          <li><strong>Your credentials never leave your machine.</strong> The scanner runs on your side, I only see the report you share.</li>
-          <li><strong>No obligation.</strong> If it finds nothing, that's a good result too.</li>
+          <li><strong>One email</strong> when it's ready. No newsletter, no sequence.</li>
+          <li><strong>Tell me what you'd want it to do.</strong> The answers decide what gets built.</li>
+          <li><strong>Meanwhile, the scanner is free</strong> and <a href="https://github.com/smega/ghost-infra-scanner">on GitHub</a>.</li>
         </ul>
-        <div class="offer" style="margin-top:1.8rem">
-          <h3>Founding teams</h3>
-          <p>I'm building automated, approval-based cleanup now, together with the first teams who use it.</p>
-          <p>The first 10 teams get <strong>half price for the first year</strong>, in return for 30 minutes of feedback a month. Tick the box in the form if that's you.</p>
-        </div>
       </div>
 
       <form id="lead-form" method="post" action="/api/lead">
         <div id="form-status" class="status" role="status" aria-live="polite"></div>
         <div class="row">
           <label>Name<input name="name" required maxlength="100" autocomplete="name"></label>
-          <label>Work email<input name="email" type="email" required maxlength="200" autocomplete="email"></label>
+          <label>Email<input name="email" type="email" required maxlength="200" autocomplete="email"></label>
         </div>
-        <div class="row">
-          <label>Company <span class="opt">( optional )</span><input name="company" maxlength="150" autocomplete="organization"></label>
-          <label>Monthly AWS spend <span class="opt">( roughly )</span>
-            <select name="spend">
-              <option value="">Prefer not to say</option>
-              <option value="under-1k">Under $1k</option>
-              <option value="1k-5k">$1k - $5k</option>
-              <option value="5k-20k">$5k - $20k</option>
-              <option value="20k-100k">$20k - $100k</option>
-              <option value="over-100k">Over $100k</option>
-              <option value="not-sure">Not sure</option>
-            </select>
-          </label>
-        </div>
-        <label>Anything I should know? <span class="opt">( optional )</span>
-          <textarea name="message" maxlength="2000" placeholder="e.g. our bill jumped last month, nobody really owns it, we have 6 AWS accounts..."></textarea>
+        <label>What would you want it to clean up? <span class="opt">( optional )</span>
+          <textarea name="message" maxlength="2000" placeholder="e.g. old staging environments, snapshots, we have 6 AWS accounts..."></textarea>
         </label>
         <div class="hp" aria-hidden="true"><label>Website<input name="website" tabindex="-1" autocomplete="off"></label></div>
-        <label class="check"><input type="checkbox" name="founding"> I'm interested in the founding team offer.</label>
-        <button class="btn" type="submit">Request my free audit</button>
-        <p class="privacy">Your details are stored on my own server and used only to reply to you. No mailing list, no sharing. Ask and I'll delete them.</p>
+        <button class="btn" type="submit">Tell me when it's ready</button>
+        <p class="privacy">Your details are stored on my own server and used only for that one email. No mailing list, no sharing. Ask and I'll delete them.</p>
       </form>
     </div>
   </section>
 
   <footer>
     <span>Ghost Infra is built by an SRE who has cleaned up a lot of these. <a href="https://smega.eu">smega.eu</a></span>
-    <span><a href="https://github.com/smega/ghost-infra-scanner">Open source scanner ( MIT )</a></span>
+    <span><a href="https://github.com/smega/ghost-infra-scanner">Open source scanner ( MIT )</a> · Comparing VM prices across clouds? <a href="https://prices.smega.eu">prices.smega.eu</a></span>
   </footer>
 </div>
 
@@ -231,7 +211,7 @@ Found 4 idle resource(s), estimated <span class="t">$77.50/month ($930/year)</sp
   function show(ok, text) { status.className = 'status ' + (ok ? 'ok' : 'err'); status.textContent = text; }
 
   var q = new URLSearchParams(location.search);
-  if (q.has('sent')) show(true, "Thanks! I'll be in touch within one working day.");
+  if (q.has('sent')) show(true, "Thanks! You'll hear from me when automated cleanup is ready.");
   if (q.has('error')) show(false, 'Something went wrong. Please check the form and try again.');
 
   form.addEventListener('submit', function (e) {

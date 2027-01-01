@@ -1,4 +1,4 @@
-"""Audit request form backend for ghostinfra.smega.eu.
+"""Sign-up form backend for ghostinfra.smega.eu ( "tell me when cleanup is ready" ; was the free audit request form until 2027-01-01 ).
 
 Standard library only: http.server, sqlite3 and the local sendmail. Requests
 are stored in SQLite and a notification goes to a local mailbox, so nothing
@@ -118,7 +118,7 @@ def notify(lead, lead_id):
     msg["To"] = NOTIFY_TO
     msg["Reply-To"] = lead["email"]
     founding = " [founding]" if lead["founding"] else ""
-    msg["Subject"] = f"Ghost Infra audit request #{lead_id}{founding}: {lead['company'] or lead['name']}"
+    msg["Subject"] = f"Ghost Infra sign-up #{lead_id}{founding}: {lead['company'] or lead['name']}"
     msg.set_content(
         f"Name:     {lead['name']}\n"
         f"Email:    {lead['email']}\n"
@@ -164,7 +164,7 @@ class Handler(BaseHTTPRequestHandler):
         def reply(status, ok, text):
             if wants_json:
                 return self._json(status, {"ok": ok, "message": text})
-            return self._redirect("/?sent=1#audit" if ok else "/?error=1#audit")
+            return self._redirect("/?sent=1#updates" if ok else "/?error=1#updates")
 
         try:
             length = int(self.headers.get("Content-Length", "0"))
@@ -189,7 +189,7 @@ class Handler(BaseHTTPRequestHandler):
 
         lead_id = save(lead, ip, self.headers.get("User-Agent", ""))
         notify(lead, lead_id)
-        return reply(200, True, "Thanks! I'll be in touch within one working day.")
+        return reply(200, True, "Thanks! You'll hear from me when automated cleanup is ready.")
 
     def log_message(self, fmt, *args):
         print(f"{self.headers.get('X-Real-IP', self.client_address[0]) if self.headers else '-'} {fmt % args}", flush=True)
